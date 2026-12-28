@@ -70,7 +70,7 @@ public:
     void handleFocusCallback(int eventType, const EmscriptenFocusEvent* event);
     void handleTouchCallback(int eventType, const EmscriptenTouchEvent* event);
     void updateTouchPosition(const EmscriptenTouchEvent* event);
-    void processLongTouch(const EmscriptenTouchEvent* event);
+    void processLongTouch();
 
     Size getDisplaySize() override;
     std::string getClipboardText() override;

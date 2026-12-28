@@ -406,9 +406,8 @@ void BrowserWindow::handleTouchCallback(int eventType, const EmscriptenTouchEven
             m_clickTimer.stop();
             return;
         };
-        g_dispatcher.addEvent([this, eventType, event] {
+        g_dispatcher.addEvent([this, eventType] {
             m_inputEvent.reset();
-            Point newMousePos(event->touches->targetX / m_displayDensity, event->touches->targetY / m_displayDensity);
             m_inputEvent.mouseButton = Fw::MouseLeftButton;
             if (eventType == EMSCRIPTEN_EVENT_TOUCHSTART) {
                 m_clickTimer.restart();
@@ -418,7 +417,7 @@ void BrowserWindow::handleTouchCallback(int eventType, const EmscriptenTouchEven
                 m_inputEvent.type = Fw::MouseReleaseInputEvent;
                 g_dispatcher.addEvent([this] { m_mouseButtonStates &= ~(1 << Fw::MouseLeftButton); });
                 if (m_clickTimer.running() && m_clickTimer.ticksElapsed() >= 200) {
-                    processLongTouch(event);
+                    processLongTouch();
                 }
                 m_clickTimer.stop();
             }
@@ -429,9 +428,10 @@ void BrowserWindow::handleTouchCallback(int eventType, const EmscriptenTouchEven
 }
 
 void BrowserWindow::updateTouchPosition(const EmscriptenTouchEvent* event) {
-    g_dispatcher.addEvent([this, event] {
+    // Emscripten frees the event after the callback returns, so the position is read here and not in the dispatcher.
+    const Point newMousePos(event->touches->targetX / m_displayDensity, event->touches->targetY / m_displayDensity);
+    g_dispatcher.addEvent([this, newMousePos] {
         m_inputEvent.reset();
-        Point newMousePos(event->touches->targetX / m_displayDensity, event->touches->targetY / m_displayDensity);
         m_inputEvent.mouseMoved = newMousePos - m_inputEvent.mousePos;
         m_inputEvent.mousePos = newMousePos;
         m_inputEvent.type = Fw::MouseMoveInputEvent;
@@ -440,16 +440,16 @@ void BrowserWindow::updateTouchPosition(const EmscriptenTouchEvent* event) {
     });
 }
 
-void BrowserWindow::processLongTouch(const EmscriptenTouchEvent* event) {
+void BrowserWindow::processLongTouch() {
     m_clickTimer.stop();
-    g_dispatcher.addEvent([this, event] {
+    g_dispatcher.addEvent([this] {
         m_inputEvent.reset();
         m_inputEvent.mouseButton = Fw::MouseRightButton;
         m_inputEvent.type = Fw::MousePressInputEvent;
         if (m_onInputEvent)
             m_onInputEvent(m_inputEvent);
     });
-    g_dispatcher.addEvent([this, event] {
+    g_dispatcher.addEvent([this] {
         m_inputEvent.reset();
         m_inputEvent.mouseButton = Fw::MouseRightButton;
         m_inputEvent.type = Fw::MouseReleaseInputEvent;
