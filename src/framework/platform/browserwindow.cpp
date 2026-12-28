@@ -350,10 +350,24 @@ void BrowserWindow::handleMouseCallback(int eventType, const EmscriptenMouseEven
 
 void BrowserWindow::handleMouseWheelCallback(const EmscriptenWheelEvent* event) {
     if (event->mouse.screenX != 0 && event->mouse.screenY != 0 && event->mouse.clientX != 0 && event->mouse.clientY != 0 && event->mouse.targetX != 0 && event->mouse.targetY != 0) {
-        g_dispatcher.addEvent([this, event] {
+        // Emscripten reuses the event after this callback returns, so everything is read here and not in the dispatcher.
+        constexpr double STEP = 30; // a wheel notch sends 100, or 33 with the page at 300% zoom
+        double delta = event->deltaY;
+        if (event->deltaMode != DOM_DELTA_PIXEL)
+            delta *= STEP;
+        // Smooth scrolling and touchpads also send events with no vertical movement
+        if (!(delta > 0 || delta < 0))
+            return;
+        if ((delta > 0) != (m_wheelDelta > 0))
+            m_wheelDelta = 0;
+        m_wheelDelta += delta;
+        if (m_wheelDelta > -STEP && m_wheelDelta < STEP)
+            return;
+        m_wheelDelta = 0;
+        const auto direction = delta > 0 ? Fw::MouseWheelDown : Fw::MouseWheelUp;
+        g_dispatcher.addEvent([this, direction] {
             m_inputEvent.reset();
-            m_inputEvent.type = Fw::MouseReleaseInputEvent;
-            event->deltaY > 0 ? m_inputEvent.wheelDirection = Fw::MouseWheelDown : m_inputEvent.wheelDirection = Fw::MouseWheelUp;
+            m_inputEvent.wheelDirection = direction;
             m_inputEvent.type = Fw::MouseWheelInputEvent;
             m_inputEvent.mouseButton = Fw::MouseMidButton;
             if (m_inputEvent.type != Fw::NoInputEvent && m_onInputEvent)

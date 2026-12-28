@@ -82,6 +82,7 @@ private:
     bool m_running;
     Timer m_clickTimer;
     bool m_usingTouch = false;
+    double m_wheelDelta = 0; // wheel movement not yet turned into a step
     std::vector<std::pair<char const*, Fw::Key>> web_keymap;
     std::string m_clipboardText;
     std::vector<std::string> m_cursors;
