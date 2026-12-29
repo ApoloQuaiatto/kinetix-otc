@@ -58,9 +58,10 @@ local function cancelWalkEvent()
     nextWalkDir = nil
 end
 
---- A click on the map wins over the walk keys that were already down: one whose release was never
---- seen would keep pulling the character away. They walk again once pressed again.
+--- In the browser, a click on the map wins over the walk keys that were already down: one whose
+--- release was never seen would keep pulling the character away. They walk again once pressed again.
 function dropHeldWalkKeys()
+    if not g_platform.isBrowser() then return end
     clickedAt = g_clock.millis()
     stopSmartWalk()
     cancelWalkEvent()
