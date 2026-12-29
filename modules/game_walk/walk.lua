@@ -41,6 +41,9 @@ local turnModifiers = {
 }
 
 local DEFAULT_KEY_DELAY = 200
+
+-- when the map was last clicked to walk there
+local clickedAt = 0
 local boundTurnKeys = {}
 
 WalkController = Controller:new()
@@ -67,6 +70,21 @@ local function cancelWalkEvent()
         walkEvent = nil
     end
     nextWalkDir = nil
+end
+
+--- In the browser, a click on the map wins over the walk keys that were already down: one whose
+--- release was never seen would keep pulling the character away. They walk again once pressed again.
+function dropHeldWalkKeys()
+    if not g_platform.isBrowser() then return end
+    clickedAt = g_clock.millis()
+    stopSmartWalk()
+    cancelWalkEvent()
+    clearPresses()
+end
+
+--- repeatTicks: for how long the key has been down.
+local function isDroppedKey(repeatTicks)
+    return repeatTicks ~= nil and repeatTicks > 0 and g_clock.millis() - repeatTicks <= clickedAt
 end
 
 --- Generalized floor change check.
@@ -215,8 +233,8 @@ function smartWalk(dir)
 end
 
 --- Handles a walk key being pressed (0 ticks) or held.
-local function onWalkKeyPress(dir, ticks)
-    if ticks == 0 then
+local function onWalkKeyPress(dir, repeatTicks)
+    if repeatTicks == 0 then
         pressWalk(dir)
     else
         smartWalk(dir)
@@ -346,9 +364,9 @@ local function registerWalkActions()
                 g_window.setKeyDelay(keyCode, 30)
                 changeWalkDir(dir, true)
             end },
-            { type = KEY_PRESS, callback = function(_, keyCode, ticks)
-                if modules.game_interface.isTypingKey(keyCode) then return end
-                onWalkKeyPress(dir, ticks)
+            { type = KEY_PRESS, callback = function(_, keyCode, repeatTicks)
+                if modules.game_interface.isTypingKey(keyCode) or isDroppedKey(repeatTicks) then return end
+                onWalkKeyPress(dir, repeatTicks)
             end }
         }, gameRootPanel)
     end
@@ -384,7 +402,11 @@ end
 --- Handles the end of a walking event.
 local function onWalkFinish(player)
     if presses[1] then
-        walkPresses()
+        -- in the next cycle: the engine is still finishing this step
+        if pressEvent then
+            removeEvent(pressEvent)
+        end
+        pressEvent = addEvent(walkPresses)
     elseif nextWalkDir then
         if not g_game.getFeature(GameAllowPreWalk) then
             walk(nextWalkDir)
@@ -456,7 +478,9 @@ function bindWalkKey(key, dir)
         changeWalkDir(dir, true)
     end, gameRootPanel, true)
 
-    g_keyboard.bindKeyPress(key, function(_, _, ticks) onWalkKeyPress(dir, ticks) end, gameRootPanel)
+    g_keyboard.bindKeyPress(key, function(_, _, repeatTicks)
+        if not isDroppedKey(repeatTicks) then onWalkKeyPress(dir, repeatTicks) end
+    end, gameRootPanel)
 end
 
 function bindTurnKey(key, dir)
