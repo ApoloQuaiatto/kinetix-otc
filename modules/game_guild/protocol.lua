@@ -63,12 +63,16 @@ local function join(...)
     return all
 end
 
+local EVENT = { '#id', '#guild', 'guildName', '#emblem', '#startsAt', '?public', 'title', 'by', 'text' }
+
 -- answers that are a list: where the page begins in the first line, and the fields of an entry
 local LISTS = {
     ['list'] = { 2, { '#id', 'name', '#emblem', '#members', '#online', '?active', '?takesApplications' } },
     ['members'] = { 3, join(FACE, { '#rank', '#rankLevel', 'rankName', 'title', '#joinedAt', '#leavesAt', '?premium' }) },
     ['invitations'] = { 2, join(FACE, { '#at' }) },
     ['applications'] = { 2, join(FACE, { '#at', 'message' }) },
+    ['events'] = { 2, EVENT },
+    ['public-events'] = { 2, EVENT },
     ['news'] = { 2, { '#at', '#kind', 'who', 'whom', '#gold', 'detail' } },
     ['past-wars'] = { 3, { '#id', '#enemy', 'name', '#kills', '#deaths', '#startedAt', '#endedAt', '#how', '#result',
         '#prize' } },
@@ -87,7 +91,7 @@ end
 local OWN_LISTS = {
     invitation = { 'invitations', { '#id', 'name', '#emblem', '#at' } },
     application = { 'applications', { '#id', 'name', '#emblem', '#at', '#refusedAt', 'message' } },
-    rank = { 'ranks', { '#id', '#level', '#members', 'name' } },
+    rank = { 'ranks', { '#id', '#level', '#members', 'name', '#goal', '#goalAmount' } },
     vice = { 'vices', { '#id', 'name' } },
 }
 

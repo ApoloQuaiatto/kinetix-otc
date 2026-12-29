@@ -1,7 +1,7 @@
 -- small helpers of the tabs
 
 -- a table filled from the pages of the server, with the buttons that turn them
--- options: columns, rowHeight, cells(entry, index), onSelect(entry), menu(entry), ask(page), empty
+-- options: columns, rowHeight, cells(entry, index), mark(entry), onSelect(entry), menu(entry), ask(page), empty
 GuildList = {}
 GuildList.__index = GuildList
 
@@ -81,6 +81,11 @@ function GuildList:show(list)
             if emblem then
                 emblem:setEmblem(entry.emblem)
             end
+            local mark = cell:getChildById('mark')
+            local image = mark and self.options.mark(entry)
+            if image then
+                mark:setImageSource(image)
+            end
         end
         if self.options.dimmed and self.options.dimmed(entry) then
             self.view:setRowDimmed(row, true)
@@ -149,6 +154,13 @@ EMBLEM_ROW = 28
 
 function emblemCell()
     return { text = '', style = 'GuildEmblemCell' }
+end
+
+-- a cell with the small icon that the option "mark" of the table names
+MARK_COLUMN = 22
+
+function markCell()
+    return { text = '', style = 'GuildMarkCell' }
 end
 
 -- only digits, up to a maximum; empty is 0
