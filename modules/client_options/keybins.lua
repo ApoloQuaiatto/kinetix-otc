@@ -805,7 +805,15 @@ local function updateCustomHotkeys()
     end
 end
 
+-- the preset, the language or the character changed with the page closed: the rows are made when it is seen
+local keybindsOutdated = false
+
 function updateKeybinds()
+    keybindsOutdated = not panels.keybindsPanel:isVisible()
+    if keybindsOutdated then
+        return
+    end
+
     if hotkeyPage == 'actionbar' then
         return updateActionBarKeybinds()
     end
@@ -845,6 +853,12 @@ function updateKeybinds()
         local keys = Keybind.getKeybindKeys(keybind.category, keybind.action, getChatMode(), comboBox.text,
             changedOptions['resetKeybinds'])
         addKeybind(keybind.category, keybind.action, keys.primary, keys.secondary)
+    end
+end
+
+function updateOutdatedKeybinds()
+    if keybindsOutdated and panels.keybindsPanel and panels.keybindsPanel:isVisible() then
+        updateKeybinds()
     end
 end
 
