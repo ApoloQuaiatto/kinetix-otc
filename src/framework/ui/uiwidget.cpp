@@ -219,7 +219,8 @@ void UIWidget::drawChildren(const Rect& visibleRect, const DrawPoolType drawPane
     }
 }
 
-void UIWidget::addChild(const UIWidgetPtr& child)
+// The widgets come by value where a list changes: they may be references to an element of that list.
+void UIWidget::addChild(const UIWidgetPtr child)
 {
     if (!child) {
         g_logger.traceWarning("attempt to add a null child into a UIWidget");
@@ -236,7 +237,11 @@ void UIWidget::addChild(const UIWidgetPtr& child)
         return;
     }
 
-    const auto& oldLastChild = getLastChild();
+    // leaves the old parent first: this forgets the index of the child
+    if (const auto oldParent = child->getParent(); oldParent && oldParent->hasChild(child))
+        oldParent->removeChild(child);
+
+    const auto oldLastChild = getLastChild();
 
     m_children.emplace_back(child);
     m_childrenById[child->getId()] = child;
@@ -276,7 +281,7 @@ void UIWidget::addChild(const UIWidgetPtr& child)
     g_ui.onWidgetAppear(child);
 }
 
-void UIWidget::insertChild(int32_t index, const UIWidgetPtr& child)
+void UIWidget::insertChild(int32_t index, const UIWidgetPtr child)
 {
     if (!child) {
         g_logger.traceWarning("attempt to insert a null child into a UIWidget");
@@ -288,6 +293,9 @@ void UIWidget::insertChild(int32_t index, const UIWidgetPtr& child)
         return;
     }
 
+    if (const auto oldParent = child->getParent(); oldParent && oldParent->hasChild(child))
+        oldParent->removeChild(child);
+
     const int32_t childrenSize = m_children.size();
 
     index = index <= 0 ? (childrenSize + index) : index - 1;
@@ -296,10 +304,6 @@ void UIWidget::insertChild(int32_t index, const UIWidgetPtr& child)
         //g_logger.traceWarning("attempt to insert a child UIWidget into an invalid index, using nearest index...");
         index = std::clamp<int>(index, 0, childrenSize);
     }
-
-    // there was no change of index
-    if (child->m_childIndex == index + 1)
-        return;
 
     // retrieve child by index
     const auto it = m_children.begin() + index;
@@ -338,7 +342,7 @@ void UIWidget::removeChildByIndex(uint32_t index) {
     }
 }
 
-void UIWidget::removeChild(const UIWidgetPtr& child)
+void UIWidget::removeChild(const UIWidgetPtr child)
 {
     // remove from children list
     if (hasChild(child)) {
@@ -353,11 +357,12 @@ void UIWidget::removeChild(const UIWidgetPtr& child)
             unlockChild(child);
 
         const auto it = std::ranges::find(m_children, child);
+        const size_t removedIndex = std::distance(m_children.begin(), it);
         m_children.erase(it);
         m_childrenById.erase(child->getId());
 
         { // cache index
-            for (size_t i = child->m_childIndex - 1, s = m_children.size(); i < s; ++i)
+            for (size_t i = removedIndex, s = m_children.size(); i < s; ++i)
                 m_children[i]->m_childIndex = i + 1;
 
             child->m_childIndex = -1;
@@ -582,7 +587,7 @@ void UIWidget::raiseChild(const UIWidgetPtr& child)
     updateChildrenIndexStates();
 }
 
-void UIWidget::moveChildToIndex(const UIWidgetPtr& child, const int index)
+void UIWidget::moveChildToIndex(const UIWidgetPtr child, const int index)
 {
     if (isDestroyed())
         return;
@@ -596,7 +601,7 @@ void UIWidget::moveChildToIndex(const UIWidgetPtr& child, const int index)
 
     const size_t childrenSize = m_children.size();
 
-    if (static_cast<size_t>(index) - 1 >= childrenSize) {
+    if (index < 1 || static_cast<size_t>(index) > childrenSize) {
         g_logger.traceError("moving {} to index {} on {}", child->getId(), index, m_id);
         return;
     }
@@ -642,6 +647,7 @@ void UIWidget::reorderChildren(const std::vector<UIWidgetPtr>& childrens) {
     if (m_htmlNode) m_htmlNode->clear();
     for (const auto& children : childrens) {
         m_children.push_back(children);
+        children->m_childIndex = m_children.size();
         if (m_htmlNode)
             m_htmlNode->append(children->m_htmlNode);
     }

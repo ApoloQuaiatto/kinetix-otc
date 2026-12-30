@@ -316,14 +316,27 @@ step(function()
         local realEquip, sentEquip = g_game.equipItemId, nil
         g_game.equipItemId = function(id, tier) sentEquip = { id, tier } end
         inventory[InventorySlotFinger] = Item.create(WORN_RING, 1)
-        ring.cache.lastClick, ring.cache.nextDownKey = 0, 0
+        ring.cache.nextDownKey = 0
         mod.onExecuteAction(ring, false)
         eq(sentEquip and sentEquip[1], WORN_RING, 'worn version sent')
         inventory[InventorySlotFinger] = nil
-        sentEquip, ring.cache.lastClick, ring.cache.nextDownKey = nil, 0, 0
+        sentEquip, ring.cache.nextDownKey = nil, 0
         mod.onExecuteAction(ring, false)
         eq(sentEquip and sentEquip[1], SMART_RING, 'not worn: the ring of the action is equipped')
         g_game.equipItemId = realEquip
+    end)
+    test('each press counts, and only a held key waits', function()
+        local ring = button(1, 14)
+        local realEquip, sent = g_game.equipItemId, 0
+        g_game.equipItemId = function() sent = sent + 1 end
+        inventory[InventorySlotFinger] = Item.create(WORN_RING, 1)
+        for _ = 1, 3 do mod.onExecuteAction(ring, false) end
+        local presses = sent
+        for _ = 1, 3 do mod.onExecuteAction(ring, true) end
+        local held = sent - presses
+        inventory[InventorySlotFinger] = nil
+        g_game.equipItemId = realEquip
+        eq(presses, 3, 'presses'); eq(held, 0, 'held')
     end)
     test('button menu: the official options, without "Assign Action"', function()
         local ring = button(1, 14)

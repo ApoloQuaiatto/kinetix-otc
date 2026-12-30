@@ -154,6 +154,7 @@ consolePanel = nil
 consoleContentPanel = nil
 local extendedViewButtonToggleChat = nil
 local extendedViewButtonShowAlphaChat = nil
+local chatBeforeAlpha = nil -- how the chat was before only its text stayed over the map
 local gameBottomPanel = nil
 -- Tibia-like: when returnDisablesChat is enabled, pressing Enter in walk (WASD) mode opens a
 -- temporary chat (marked with '*') that returns to WASD after a single message is sent.
@@ -826,8 +827,8 @@ function clear()
         returnChat()
     end
     -- close channels
-    for _, channelName in pairs(channels) do
-        local tab = consoleTabBar:getTab(channelName)
+    for channelId, channelName in pairs(channels) do
+        local tab = type(channelId) == 'number' and getChannelTab(channelId) or consoleTabBar:getTab(channelName)
         if tab and tab ~= defaultTab and tab ~= serverTab and not tab.npcChat then
             consoleTabBar:removeTab(tab)
         end
@@ -967,8 +968,11 @@ function openHelp()
     g_game.joinChannel(getHelpChannelId())
 end
 
-function addTab(name, focus)
-    local tab = getTab(name)
+-- tab: the one to use, or false for a new one; without it, the one with this name
+function addTab(name, focus, tab)
+    if tab == nil then
+        tab = getTab(name)
+    end
     if tab then -- is channel already open
         if not focus then
             focus = true
@@ -1039,12 +1043,21 @@ function getTab(name)
     return consoleTabBar:getTab(name)
 end
 
+-- by its number: the name of a channel changes with the language and may be that of a player too
 function getChannelTab(channelId)
-    local channel = channels[channelId]
-    if channel then
-        return getTab(channel)
+    if channelId == nil then
+        return nil
+    end
+    for _, tab in ipairs(consoleTabBar:getTabs()) do
+        if tab.channelId == channelId then
+            return tab
+        end
     end
     return nil
+end
+
+function getLootTab()
+    return getChannelTab(LOOT_CHANNEL_ID)
 end
 
 function getCurrentTab()
@@ -1054,7 +1067,13 @@ end
 function addChannel(name, id)
     channels[id] = name
     local focus = not table.find(ignoredChannels, id)
-    local tab = addTab(name, focus)
+    -- a player or another tab may have the same name: only one the server closed is taken again
+    local before = getChannelTab(id)
+    if not before then
+        local named = getTab(name)
+        before = named and named.closedByServer and named or false
+    end
+    local tab = addTab(name, focus, before)
     tab.channelId = id
     tab.closedByServer = nil
     return tab
@@ -1300,8 +1319,11 @@ function addPrivateText(text, speaktype, name, isPrivateCommand, creatureName, s
     addTabText(text, speaktype, privateTab, creatureName, nil, statement)
 end
 
-function addText(text, speaktype, tabName, creatureName, statement)
-    local tab = getTab(tabName)
+-- tab: a tab, or its name
+function addText(text, speaktype, tab, creatureName, statement)
+    if type(tab) == 'string' then
+        tab = getTab(tab)
+    end
     if tab ~= nil then
         addTabText(text, speaktype, tab, creatureName, nil, statement)
         if tab == serverTab then
@@ -2458,7 +2480,7 @@ function onTalk(name, level, mode, message, channelId, creaturePos, statementId)
     -- client.exe 15.40: what a gamemaster says to everybody or in private goes, in red, to the Server Log and to the
     -- channels that show the server messages, and to the game window
     if mode == MessageModes.GamemasterBroadcast or mode == MessageModes.GamemasterPrivateFrom then
-        addText(newLine(message, name, level), SpeakTypesSettings.broadcast, tr('Server Log'), name,
+        addText(newLine(message, name, level), SpeakTypesSettings.broadcast, serverTab, name,
             { id = statementId or 0, text = message })
         modules.game_textmessage.displayGamemasterMessage(name, message)
         return
@@ -2524,13 +2546,13 @@ function onTalk(name, level, mode, message, channelId, creaturePos, statementId)
             modules.game_textmessage.displayPrivateMessage(name, message)
         end
     else
-        local channel = not isLocal and channels[channelId]
-        if not channel and (isLocal or channelId == 0) then
-            channel = tr('Local Chat')
+        local tab = not isLocal and getChannelTab(channelId) or nil
+        if not tab and (isLocal or channelId == 0) then
+            tab = defaultTab
         end
 
-        if channel then
-            addText(line, speaktype, channel, name, statement)
+        if tab then
+            addText(line, speaktype, tab, name, statement)
             if not isLocal then
                 playChatSound(speaktype, name, channelId)
             end
@@ -2595,7 +2617,7 @@ function onCloseChannel(channelId)
     local channel = channels[channelId]
     if channel then
         -- client.exe 15.40: the tab stays, with what was said and the notice in red
-        local tab = getTab(channel)
+        local tab = getChannelTab(channelId)
         if tab then
             tab.channelId = nil
             tab.ownerPrivateChannel = nil
@@ -3115,12 +3137,9 @@ function onChannelEvent(channelId, name, type)
         return
     end
 
-    local channel = channels[channelId]
-    if channel then
-        local tab = getTab(channel)
-        if tab then
-            addTabText(tr(fmt, name), SpeakTypesSettings.channelEvent, tab)
-        end
+    local tab = getChannelTab(channelId)
+    if tab then
+        addTabText(tr(fmt, name), SpeakTypesSettings.channelEvent, tab)
     end
 end
 
@@ -3148,85 +3167,81 @@ function setExtendedView(bool)
         consolePanel:setMarginBottom(0)
         consolePanel:getChildById('extendedViewDraggable'):hide()
         consolePanel:getChildById('extendedViewHide'):hide()
-        gameBottomPanel:show(true)
-        destroyButtonChat()
+        extendedViewHide(false)
     end
-    gameBottomPanel:setDraggable(not bool)
+    -- only the chat over the map moves, unless it is locked
+    gameBottomPanel:setDraggable(bool and not consolePanel:getChildById('extendedViewDraggable'):isChecked())
 end
 
 function extendedViewDraggable(bool)
     gameBottomPanel:setDraggable(not bool)
 end
 
+-- Leaves only the text of the chat over the map, without background and without taking the mouse, or gives back what
+-- there was: which controls are seen depends on the tab and on the options
 function extendedViewCanSee(bool)
-    local consoleTabBar = gameBottomPanel:getChildById('consolePanel'):getChildById('consoleTabBar')
-    local consoleBuffer = consoleTabBar:getCurrentTab().tabPanel:getChildById('consoleBuffer')
-
-    local children = gameBottomPanel:getChildren()
-    if bool then
-        for _, child in pairs(children) do
-            child:setVisible(false)
-        end
-        consoleBuffer:setVisible(true)
-        gameBottomPanel:setPhantom(true)
-        gameBottomPanel:setVisible(true)
-        gameBottomPanel:getChildById('consolePanel'):setVisible(true)
-        for _, child in pairs(gameBottomPanel:getChildById('consolePanel'):getChildren()) do
-            if child:getId() == "consoleContentPanel" then
-                child:disable()
-                child:setVisible(true)
-                child.tabPanel.consoleScrollBar:setVisible(false)
-            else
-                child:setVisible(false)
-            end
-        end
-        consoleTabBar:getCurrentTab().tabPanel:getChildById('consoleBuffer'):setImageSource("")
-        gameBottomPanel:setImageSource("")
-    else
-        for _, child in pairs(gameBottomPanel:getChildById('consolePanel'):getChildren()) do
-            if child:getId() == "consoleContentPanel" then
-                child:enable()
-                child:setVisible(false)
-            end
-        end
+    if bool == (chatBeforeAlpha ~= nil) then
+        return
     end
+
+    if not bool then
+        local before = chatBeforeAlpha
+        chatBeforeAlpha = nil
+        for widget, visible in pairs(before.visible) do
+            if not widget:isDestroyed() then
+                widget:setVisible(visible)
+            end
+        end
+        if not before.buffer:isDestroyed() then
+            before.buffer:setImageSource(before.bufferImage)
+        end
+        gameBottomPanel:setImageSource(before.image)
+        gameBottomPanel:setPhantom(false)
+        consoleContentPanel:enable()
+        return
+    end
+
+    local tabPanel = consoleTabBar:getCurrentTab().tabPanel
+    local buffer = tabPanel:getChildById('consoleBuffer')
+    local before = {
+        visible = {},
+        buffer = buffer,
+        bufferImage = buffer:getImageSource(),
+        image = gameBottomPanel:getImageSource()
+    }
+    local function show(widget, visible)
+        before.visible[widget] = widget:isExplicitlyVisible()
+        widget:setVisible(visible)
+    end
+    for _, child in ipairs(gameBottomPanel:getChildren()) do
+        show(child, child == consolePanel)
+    end
+    for _, child in ipairs(consolePanel:getChildren()) do
+        show(child, child == consoleContentPanel)
+    end
+    chatBeforeAlpha = before
+
+    consoleContentPanel:disable()
+    buffer:setImageSource('')
+    gameBottomPanel:setImageSource('')
+    gameBottomPanel:setPhantom(true)
+    gameBottomPanel:show()
+    -- after the chat is shown: the bar comes back with its area
+    show(tabPanel:getChildById('consoleScrollBar'), false)
 end
 
 function returnChat()
-    local consoleTabBar = gameBottomPanel:getChildById('consolePanel'):getChildById('consoleTabBar')
-    local consoleBuffer = consoleTabBar:getCurrentTab().tabPanel:getChildById('consoleBuffer')
-
-    local children = gameBottomPanel:getChildren()
-    for _, child in pairs(children) do
-        if child:getId() == "cooldownWindow" then
-            child:setVisible(modules.client_options.getOption('showSpellGroupCooldowns'))
-        else
-            child:setVisible(true)
-        end
-    end
-    gameBottomPanel:getChildById('consolePanel'):setVisible(true)
-    for _, child in pairs(gameBottomPanel:getChildById('consolePanel'):getChildren()) do
-        child:setVisible(true)
-    end
-    consoleTabBar:getCurrentTab().tabPanel:getChildById('consoleBuffer'):setImageSource(
-        "/images/ui/3pixel-frame-borderimage")
-    gameBottomPanel:setImageSource("/images/ui/background-dark")
-    gameBottomPanel:setPhantom(false)
+    extendedViewCanSee(false)
+    gameBottomPanel:show()
 end
 
 function extendedViewHide(bool)
     if bool then
         gameBottomPanel:hide()
         createButtonChat()
-        extendedViewCanSee(extendedViewButtonShowAlphaChat:isOn())
     else
         consolePanel:getChildById('extendedViewHide'):setChecked(false)
-        gameBottomPanel:show(true)
-        extendedViewCanSee(false)
         returnChat()
-        if extendedViewButtonShowAlphaChat then
-            extendedViewButtonShowAlphaChat:setOn(false)
-        end
         destroyButtonChat()
     end
 end
@@ -3256,7 +3271,7 @@ function createButtonChat()
     end
     extendedViewButtonToggleChat:addAnchor(AnchorBottom, "parent", AnchorBottom)
     extendedViewButtonToggleChat.onClick = function(a, b)
-        extendedViewHide(modules.game_interface.currentViewMode ~= 2)
+        extendedViewHide(false)
     end
     extendedViewButtonShowAlphaChat = g_ui.createWidget(stringNameMobileOrPc, mapPanel)
     extendedViewButtonShowAlphaChat:setIcon("/images/game/npcicons/icon_chat")
@@ -3278,6 +3293,7 @@ function createButtonChat()
             extendedViewButtonShowAlphaChat:setOn(true)
         end
         extendedViewCanSee(extendedViewButtonShowAlphaChat:isOn())
+        gameBottomPanel:setVisible(extendedViewButtonShowAlphaChat:isOn())
     end
 end
 

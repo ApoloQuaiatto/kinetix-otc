@@ -21,7 +21,6 @@ bottomSplitter = nil
 -- by consumers (e.g. game_bot) to pause automation while the player walks;
 -- defined here so it is always present whenever this module is loaded
 lastManualWalk = 0
-limitedZoom = false
 currentViewMode = 0
 leftIncreaseSidePanels = nil
 leftDecreaseSidePanels = nil
@@ -144,6 +143,13 @@ function finishMiniWindows()
     UIMiniWindow.stopSession()
 end
 
+-- only how it looks: neither its windows nor the options change
+local function showSidePanel(panel, visible)
+    panel:setOn(visible)
+    panel:setVisible(visible)
+    panel:setWidth(visible and SIDE_PANEL_WIDTH or 0)
+end
+
 -- Single entry point used by the client_options side panel options and by the
 -- top bar arrows. Keeping it here guarantees that showing/hiding a panel also
 -- relocates its mini windows and refreshes the arrow states.
@@ -157,9 +163,7 @@ function setSidePanelVisible(panel, visible)
         movePanel(panel)
     end
 
-    panel:setOn(visible)
-    panel:setVisible(visible)
-    panel:setWidth(visible and SIDE_PANEL_WIDTH or 0)
+    showSidePanel(panel, visible)
 
     saveCharacterSidePanel(panel, visible)
     updateSidePanelButtons()
@@ -327,9 +331,16 @@ function bindKeys()
     Keybind.bind("Misc.", "Logout", {
         {
             type = KEY_PRESS,
-            callback = function() tryLogout(false) end,
+            -- the window of an NPC and others with the keyboard are beside gameRootPanel, not in it
+            callback = function()
+                if not g_game.isOnline() then
+                    return false
+                end
+                tryLogout(false)
+                return true
+            end,
         }
-    }, gameRootPanel)
+    }, g_ui.getRootWidget())
 
     -- client.exe 15.40: game action ClearOldestMessage, one message for each press
     Keybind.new("Misc.", "Clear oldest message from Game Window", "Alt+W", "")
@@ -462,14 +473,10 @@ function show()
         setupViewMode(2)
     end
 
+    -- the server sends the 15 x 11 tiles of the game window and one step around them: there is nothing to draw further away
     addEvent(function()
-        if not limitedZoom then
-            gameMapPanel:setMaxZoomOut(513)
-            gameMapPanel:setLimitVisibleRange(false)
-        else
-            gameMapPanel:setMaxZoomOut(11)
-            gameMapPanel:setLimitVisibleRange(true)
-        end
+        gameMapPanel:setMaxZoomOut(11)
+        gameMapPanel:setLimitVisibleRange(true)
     end)
 end
 
@@ -664,7 +671,7 @@ local function giveBackIntegralMargin()
 end
 
 function updateStretchShrink()
-    if modules.client_options.getOption('dontStretchShrink') and not alternativeView then
+    if modules.client_options.getOption('dontStretchShrink') and currentViewMode ~= 2 then
         giveBackIntegralMargin()
         gameMapPanel:setVisibleDimension({
             width = 15,
@@ -673,7 +680,7 @@ function updateStretchShrink()
 
         -- Set gameMapPanel size to height = 11 * 32 + 2
         bottomSplitter:setMarginBottom(bottomSplitter:getMarginBottom() + (gameMapPanel:getHeight() - 32 * 11) - 10)
-    elseif not alternativeView and modules.client_options.getOption('scaleOnlyIntegralMultiples') then
+    elseif currentViewMode ~= 2 and modules.client_options.getOption('scaleOnlyIntegralMultiples') then
         -- the game window shrinks to the height of a whole map multiple; the chat takes the rest.
         -- UIMap draws inside the padding minus its 1 px border (updateMapSize), as __completeBorderSize in the QML
         local available = gameMapPanel:getHeight() + integralExtraMargin
@@ -2377,14 +2384,15 @@ function setupViewMode(mode)
     updateSidePanelButtons()
 
     if currentViewMode == 2 then
-        gameMapPanel:addAnchor(AnchorLeft, 'gameLeftPanel', AnchorRight)
-        gameMapPanel:addAnchor(AnchorRight, 'gameRightPanel', AnchorLeft)
+        gameMapPanel:setOn(false)
+        gameMapPanel:addAnchor(AnchorLeft, 'gameLeftActionPanel', AnchorRight)
+        gameMapPanel:addAnchor(AnchorRight, 'gameRightActionPanel', AnchorLeft)
         gameMapPanel:addAnchor(AnchorBottom, 'bottomSplitter', AnchorTop)
         gameMapPanel:addAnchor(AnchorTop, 'gameTopPanel', AnchorBottom)
         gameRootPanel:addAnchor(AnchorTop, 'parent', AnchorTop)
-        gameLeftPanel:setOn(modules.client_options.getOption('showLeftPanel'))
-        gameRightExtraPanel:setOn(modules.client_options.getOption('showRightExtraPanel'))
-        gameLeftExtraPanel:setOn(modules.client_options.getOption('showLeftExtraPanel'))
+        showSidePanel(gameLeftPanel, modules.client_options.getOption('showLeftPanel'))
+        showSidePanel(gameRightExtraPanel, modules.client_options.getOption('showRightExtraPanel'))
+        showSidePanel(gameLeftExtraPanel, modules.client_options.getOption('showLeftExtraPanel'))
         gameLeftPanel:setImageColor('white')
         gameRightPanel:setImageColor('white')
         gameRightExtraPanel:setImageColor('white')
@@ -2398,7 +2406,7 @@ function setupViewMode(mode)
 
     if mode == 0 then
         gameMapPanel:setKeepAspectRatio(true)
-        gameMapPanel:setLimitVisibleRange(false)
+        gameMapPanel:setLimitVisibleRange(true)
         gameMapPanel:setZoom(11)
         gameMapPanel:setVisibleDimension({
             width = 15,
@@ -2413,8 +2421,9 @@ function setupViewMode(mode)
             height = 11
         })
     elseif mode == 2 then
-        local limit = limitedZoom
-        gameMapPanel:setLimitVisibleRange(limit)
+        -- the whole map in the middle: as wide as the screen it would need tiles that never came
+        gameMapPanel:setKeepAspectRatio(true)
+        gameMapPanel:setLimitVisibleRange(true)
         gameMapPanel:setZoom(11)
         gameMapPanel:setVisibleDimension({
             width = 15,
@@ -2426,13 +2435,10 @@ function setupViewMode(mode)
         gameRightPanel:setImageColor('alpha')
         gameRightExtraPanel:setImageColor('alpha')
         gameLeftExtraPanel:setImageColor('alpha')
-        gameLeftPanel:setOn(true)
-        gameLeftPanel:setVisible(true)
+        showSidePanel(gameLeftPanel, true)
         gameRightPanel:setOn(true)
-        gameRightExtraPanel:setOn(false)
-        gameRightExtraPanel:setVisible(false)
-        gameLeftExtraPanel:setOn(false)
-        gameLeftExtraPanel:setVisible(false)
+        showSidePanel(gameRightExtraPanel, false)
+        showSidePanel(gameLeftExtraPanel, false)
         gameMapPanel:setOn(true)
         gameBottomPanel:setImageColor('#ffffff88')
     end
@@ -2441,10 +2447,6 @@ function setupViewMode(mode)
     currentViewMode = mode
     applyExtendedViewLayout(mode == 2)
     addEvent(updateMapFrame)
-end
-
-function limitZoom()
-    limitedZoom = true
 end
 
 -- What absorbs a change of height (client window resized, bottom action bar
@@ -2824,6 +2826,8 @@ function applyExtendedViewLayout(extendedView)
     end
 
     addEvent(function()
+        -- the mode changed again meanwhile
+        if extendedView ~= isExtendedViewActive then return end
         modules.game_console.setExtendedView(extendedView)
         modules.game_minimap.extendedView(extendedView)
         modules.game_healthinfo.extendedView(extendedView)
