@@ -35,9 +35,9 @@ Capturas do próprio cliente, tiradas pela suíte de testes offline.
 
 ## Site do projeto
 
-**[lucasgiovannibr.github.io/kinetix-otc](https://lucasgiovannibr.github.io/kinetix-otc/)**
+**[kinetix-hub.github.io/kinetix-otc](https://kinetix-hub.github.io/kinetix-otc/)**
 
-Uma página para cada sistema do jogo, em linguagem de jogador: como usar, o que está feito, o que falta e o que ainda é diferente do oficial. A página [O que falta](https://lucasgiovannibr.github.io/kinetix-otc/falta.html) junta todas as pendências.
+Uma página para cada sistema do jogo, em linguagem de jogador: como usar, o que está feito, o que falta e o que ainda é diferente do oficial. A página [O que falta](https://kinetix-hub.github.io/kinetix-otc/falta.html) junta todas as pendências.
 
 As mesmas páginas estão em `site/`. Para ler sem internet, abra `site/index.html` no navegador.
 
@@ -92,7 +92,7 @@ O estado de cada sistema, inclusive o que ainda não funciona, está no [site do
 1. Clone o repositório:
 
    ```powershell
-   git clone https://github.com/lucasgiovannibr/kinetix-otc.git
+   git clone https://github.com/kinetix-hub/kinetix-otc.git
    ```
 
 2. [Compile o cliente](#compilação). O repositório não inclui executável.
