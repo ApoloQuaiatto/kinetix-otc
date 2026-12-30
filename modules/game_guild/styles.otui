@@ -56,59 +56,6 @@ GuildMarkCell < TibiaTableCell
     anchors.centerIn: parent
     phantom: true
 
-GuildPageButton < TibiaButton
-  size: 20 20
-
-  $pressed:
-    icon-offset: 1 1
-
-GuildPager < UIWidget
-  size: 172 20
-  visible: false
-
-  GuildPageButton
-    id: first
-    anchors.left: parent.left
-    anchors.top: parent.top
-    icon: /images/icons/icon-arrowskip
-    $disabled:
-      icon: /images/icons/icon-arrowskip-disabled
-
-  GuildPageButton
-    id: back
-    anchors.left: parent.left
-    anchors.top: parent.top
-    margin-left: 25
-    icon: /images/icons/icon-arrow
-    $disabled:
-      icon: /images/icons/icon-arrow-disabled
-
-  TibiaText
-    id: label
-    anchors.left: parent.left
-    anchors.top: parent.top
-    margin-left: 47
-    size: 78 20
-    text-align: center
-
-  GuildPageButton
-    id: forward
-    anchors.left: parent.left
-    anchors.top: parent.top
-    margin-left: 127
-    icon: /images/icons/icon-arrow-right
-    $disabled:
-      icon: /images/icons/icon-arrow-right-disabled
-
-  GuildPageButton
-    id: last
-    anchors.left: parent.left
-    anchors.top: parent.top
-    margin-left: 152
-    icon: /images/icons/icon-arrowskip-right
-    $disabled:
-      icon: /images/icons/icon-arrowskip-right-disabled
-
 GuildTab < UIWidget
   anchors.fill: parent
 
@@ -471,7 +418,7 @@ GuildSearchTab < GuildTab
     margin-left: 7
     !text: tr('Declare War')
 
-  GuildPager
+  KinetixPager
     id: pager
     anchors.right: parent.right
     anchors.bottom: parent.bottom
@@ -749,7 +696,7 @@ GuildMembersTab < GuildTab
     !text: tr('Pass Leadership')
     !tooltip: tr('Makes another member the leader. You become a vice leader.')
 
-  GuildPager
+  KinetixPager
     id: pager
     anchors.right: parent.right
     anchors.bottom: parent.bottom
@@ -804,7 +751,7 @@ GuildCandidatesTab < GuildTab
       width: $button-width-widest
       !text: tr('Cancel Invitation')
 
-    GuildPager
+    KinetixPager
       id: pager
       anchors.right: parent.right
       anchors.bottom: parent.bottom
@@ -858,7 +805,7 @@ GuildCandidatesTab < GuildTab
       margin: 0 0 7 7
       !text: tr('Reject')
 
-    GuildPager
+    KinetixPager
       id: pager
       anchors.right: parent.right
       anchors.bottom: parent.bottom
@@ -1033,7 +980,7 @@ GuildBankTab < GuildTab
       size: 400 16
       !text: tr('The log goes back 30 days.')
 
-    GuildPager
+    KinetixPager
       id: pager
       anchors.right: parent.right
       anchors.bottom: parent.bottom
@@ -1178,7 +1125,7 @@ GuildWarsTab < GuildTab
       anchors.verticalCenter: table.verticalCenter
       !text: tr('Your guild has not been at war.')
 
-    GuildPager
+    KinetixPager
       id: pager
       anchors.right: parent.right
       anchors.bottom: parent.bottom
@@ -1236,7 +1183,7 @@ GuildEventsTab < GuildTab
       width: $button-width-wide
       !text: tr('Cancel Event')
 
-    GuildPager
+    KinetixPager
       id: pager
       anchors.right: parent.right
       anchors.bottom: parent.bottom
@@ -1266,7 +1213,7 @@ GuildEventsTab < GuildTab
       anchors.verticalCenter: table.verticalCenter
       !text: tr('No guild has announced a public event.')
 
-    GuildPager
+    KinetixPager
       id: pager
       anchors.right: parent.right
       anchors.bottom: parent.bottom
@@ -1912,7 +1859,7 @@ GuildPageDialog < TibiaMainDialog
     anchors.bottom: parent.bottom
     !text: tr('Apply to Guild')
 
-  GuildPager
+  KinetixPager
     id: pager
     anchors.horizontalCenter: parent.horizontalCenter
     anchors.bottom: parent.bottom
