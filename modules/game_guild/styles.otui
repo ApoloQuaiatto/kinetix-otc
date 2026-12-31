@@ -1442,7 +1442,7 @@ GuildSettingsTab < GuildTab
       margin: 0 7 7 0
       width: $button-width-widest
       !text: tr('Disband Guild')
-      !tooltip: tr('The guild ends for ever. Its gold goes to your bank account.')
+      !tooltip: tr('The guild ends for ever. The gold left in its bank account is lost.')
 
 // dialogs ------------------------------------------------------------------------------------------------------------
 
